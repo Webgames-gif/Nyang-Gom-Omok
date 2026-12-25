@@ -135,7 +135,7 @@
       <button id="btn-undo" class="btn-pill game-card rounded-2xl py-2.5 px-2 text-sm sm:text-base text-amber-900 flex items-center justify-center gap-1.5 hover:bg-amber-50">
         <span>↩️</span>
         <span id="label-undo">무르기</span>
-        <span id="undo-count" class="px-1.5 py-0.5 rounded-full bg-amber-200 text-amber-900 text-xs font-bold">3</span>
+        <span id="undo-count" class="px-1.5 py-0.5 rounded-full bg-amber-200 text-amber-900 text-xs font-bold">1</span>
       </button>
       <button id="btn-quit" class="btn-pill game-card rounded-2xl py-2.5 px-2 text-sm sm:text-base text-rose-700 flex items-center justify-center gap-1.5 hover:bg-rose-50">
         <span>🏳️</span>
@@ -146,13 +146,13 @@
     <!-- Native Sponsor Ad Banner -->
     <div id="ad-banner-slot" class="btn-pill game-card rounded-2xl px-3 py-2 flex items-center justify-between gap-2 cursor-pointer border-amber-200/90 hover:bg-amber-50/90">
       <div class="flex items-center gap-2.5 min-w-0">
-        <span class="px-1.5 py-0.5 rounded bg-amber-200 text-amber-900 text-[10px] font-bold shrink-0">AD</span>
+        <span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold shrink-0">보상</span>
         <div class="min-w-0">
-          <div id="ad-banner-title" class="text-xs sm:text-sm text-amber-900 truncate">🎁 냥곰 간식 상점 — 첫 주문 무료배송!</div>
-          <div id="ad-banner-sub" class="text-[10px] text-amber-700/80 truncate">지금 구경하고 무료 힌트도 받아가세요</div>
+          <div id="ad-banner-title" class="text-xs sm:text-sm text-amber-900 truncate">🎁 광고 보고 무르기 +1 받기</div>
+          <div id="ad-banner-sub" class="text-[10px] text-amber-700/80 truncate">짧은 광고 시청 후 즉시 충전돼요!</div>
         </div>
       </div>
-      <span class="px-2.5 py-1 rounded-xl bg-amber-400 text-white text-xs font-bold shrink-0">보기 ›</span>
+      <span class="px-2.5 py-1 rounded-xl bg-emerald-500 text-white text-xs font-bold shrink-0">받기 ›</span>
     </div>
   </div>
 
@@ -318,8 +318,9 @@
         lastMove: null,
         winLine: null,
         gameOver: false,
-        undoLeft: 3,
+        undoLeft: 1,
         missedFinishers: [],
+        reviewRetryUsed: 0,
         puzzleIdx: 0,
         puzzleData: null,
         puzzleStepIdx: 0,
@@ -458,6 +459,21 @@
         if (o3.count >= 2) return 'threat';
         if (o3.count === 1) return 'open3';
         return null;
+      }
+
+      // Count immediate winning spots for a given color (used to skip hopeless positions)
+      function countImmediateWins(b, color) {
+        let cnt = 0;
+        for (let y = 0; y < SIZE; y++) {
+          for (let x = 0; x < SIZE; x++) {
+            if (b[y][x] !== EMPTY) continue;
+            b[y][x] = color;
+            if (checkWin(b, x, y, color)) cnt++;
+            b[y][x] = EMPTY;
+            if (cnt >= 2) return cnt;
+          }
+        }
+        return cnt;
       }
 
       // ===== AI Engine (v2.0 Alpha-Beta + Threat Heuristic) =====
@@ -675,7 +691,7 @@
       function renderStoneSVG(x, y, color, isLast = false, extraClass = '') {
         const cx = toPX(x), cy = toPX(y), r = STEP * 0.43;
         if (color === BLACK) {
-          return `<g class="${extraClass}" transform="translate(${cx},${cy})">
+          return `<g transform="translate(${cx},${cy})"><g class="${extraClass}">
             <polygon points="${-r*0.78},${-r*0.2} ${-r*0.92},${-r*0.95} ${-r*0.18},${-r*0.65}" fill="#2b2430"/>
             <polygon points="${r*0.78},${-r*0.2} ${r*0.92},${-r*0.95} ${r*0.18},${-r*0.65}" fill="#2b2430"/>
             <circle r="${r}" fill="url(#catGrad)" stroke="${isLast ? '#34d399' : '#18141c'}" stroke-width="${isLast ? 3.2 : 1.5}"/>
@@ -684,9 +700,9 @@
             <circle cx="${-r*0.52}" cy="${r*0.2}" r="${r*0.14}" fill="#f472b6" opacity="0.6"/>
             <circle cx="${r*0.52}" cy="${r*0.2}" r="${r*0.14}" fill="#f472b6" opacity="0.6"/>
             <path d="M${-r*0.18} ${r*0.26} Q0 ${r*0.44} ${r*0.18} ${r*0.26}" stroke="#fff" stroke-width="1.6" fill="none" stroke-linecap="round"/>
-          </g>`;
+          </g></g>`;
         }
-        return `<g class="${extraClass}" transform="translate(${cx},${cy})">
+        return `<g transform="translate(${cx},${cy})"><g class="${extraClass}">
           <circle cx="${-r*0.58}" cy="${-r*0.6}" r="${r*0.33}" fill="#efe5d5" stroke="#d5c5af" stroke-width="1.4"/>
           <circle cx="${r*0.58}" cy="${-r*0.6}" r="${r*0.33}" fill="#efe5d5" stroke="#d5c5af" stroke-width="1.4"/>
           <circle r="${r}" fill="url(#bearGrad)" stroke="${isLast ? '#34d399' : '#d5c5af'}" stroke-width="${isLast ? 3.2 : 1.5}"/>
@@ -695,7 +711,7 @@
           <circle cx="${-r*0.52}" cy="${r*0.2}" r="${r*0.14}" fill="#fda4af" opacity="0.55"/>
           <circle cx="${r*0.52}" cy="${r*0.2}" r="${r*0.14}" fill="#fda4af" opacity="0.55"/>
           <path d="M${-r*0.16} ${r*0.26} Q0 ${r*0.42} ${r*0.16} ${r*0.26}" stroke="#5b4331" stroke-width="1.6" fill="none" stroke-linecap="round"/>
-        </g>`;
+        </g></g>`;
       }
 
       function renderBoard() {
@@ -736,6 +752,8 @@
       // ===== Missed Finishers Recording =====
       function recordMissedFinisher(playedX, playedY) {
         if (state.mode === 'puzzle' || state.turn !== BLACK) return;
+        // Skip recording if White already has an unstoppable double win (e.g., open 4)
+        if (countImmediateWins(state.board, WHITE) >= 2) return;
         const prio = { win5: 4, block4: 3, threat: 2, open3: 1 };
         let best = null;
         for (let y = 0; y < SIZE; y++) {
@@ -974,6 +992,16 @@
           undoBtn.disabled = state.undoLeft <= 0 || state.history.length === 0 || state.gameOver || state.mode === 'puzzle';
         }
         document.getElementById('label-quit').textContent = t.quit;
+
+        const adTitle = document.getElementById('ad-banner-title');
+        const adSub = document.getElementById('ad-banner-sub');
+        if (state.mode === 'puzzle') {
+          adTitle.textContent = lang === 'ko' ? '💡 광고 보고 정답 힌트 받기' : '💡 Watch Ad for Answer Hint';
+          adSub.textContent = lang === 'ko' ? '짧은 광고 시청 후 금색 힌트 링 표시!' : 'Short ad reveals the glowing gold hint!';
+        } else {
+          adTitle.textContent = lang === 'ko' ? '🎁 광고 보고 무르기 +1 받기' : '🎁 Watch Ad for +1 Undo';
+          adSub.textContent = lang === 'ko' ? '짧은 광고 시청 후 즉시 충전돼요!' : 'Instant +1 Undo after short ad!';
+        }
       }
 
       function openResultModal(winner) {
@@ -1004,6 +1032,12 @@
         document.getElementById('review-badge').textContent = badge;
         document.getElementById('review-desc').textContent = desc;
         document.getElementById('review-counter').textContent = `${reviewIdx + 1} / ${reviewList.length}`;
+        const retryBtn = document.getElementById('btn-review-retry');
+        if (state.reviewRetryUsed >= 1) {
+          retryBtn.textContent = lang === 'ko' ? '🎬 광고 보고 다시 풀기' : '🎬 Ad to Retry';
+        } else {
+          retryBtn.textContent = lang === 'ko' ? '여기서 다시 풀기' : 'Retry from here';
+        }
         let html = '';
         for (let i = 0; i < SIZE; i++) {
           const p = toPX(i);
@@ -1061,8 +1095,9 @@
         state.lastMove = null;
         state.winLine = null;
         state.gameOver = false;
-        state.undoLeft = 3;
+        state.undoLeft = 1;
         state.missedFinishers = [];
+        state.reviewRetryUsed = 0;
         state.puzzleHintPos = null;
         pendingPos = null;
         aiThinking = false;
@@ -1173,36 +1208,36 @@
       document.getElementById('btn-review-retry').addEventListener('click', () => {
         const item = reviewList[reviewIdx];
         if (!item) return;
-        state.board = cloneBoard(item.boardSnap);
-        state.history = item.historySnap.map(h => ({...h}));
-        state.turn = BLACK;
-        state.gameOver = false;
-        state.winLine = null;
-        document.getElementById('review-modal').classList.add('hidden');
-        renderBoard(); updateUI();
-      });
 
-      document.getElementById('btn-ad-claim').addEventListener('click', () => {
-        openExternalAd();
-        document.getElementById('ad-modal').classList.add('hidden');
-        if (typeof adRewardCallback === 'function') adRewardCallback();
-        adRewardCallback = null;
-      });
-      document.getElementById('btn-ad-hint').addEventListener('click', () => {
-        if (state.mode !== 'puzzle' || state.gameOver) return;
-        showRewardAd(lang === 'ko' ? '정답 힌트 링 보기!' : 'Reveal Answer Hint!', revealPuzzleHint);
-      });
-      document.getElementById('ad-banner-slot').addEventListener('click', () => {
-        openExternalAd();
-      });
-      document.getElementById('btn-ad-hint').addEventListener('click', () => {
-        if (state.mode !== 'puzzle' || state.gameOver) return;
-        showRewardAd(lang === 'ko' ? '정답 힌트 링 보기!' : 'Reveal Answer Hint!', revealPuzzleHint);
-      });
-      document.getElementById('ad-banner-slot').addEventListener('click', () => {
-        showRewardAd(lang === 'ko' ? '스폰서 확인 완료! (실제 배포 시 광고 링크 연결)' : 'Sponsor viewed! (Link your ad URL here)', () => {
-          showToast(lang === 'ko' ? '응원해주셔서 감사해요!' : 'Thanks for supporting!', 'bg-emerald-500');
-        });
+        const doRetry = () => {
+          state.reviewRetryUsed += 1;
+          state.board = cloneBoard(item.boardSnap);
+          state.history = item.historySnap.map(h => ({...h}));
+          // If White already has an unstoppable open-4 in this snapshot, rewind 2 plies so Black can actually defend/win
+          if (countImmediateWins(state.board, WHITE) >= 2 && state.history.length >= 2) {
+            for (let i = 0; i < 2; i++) {
+              const last = state.history.pop();
+              if (last) state.board[last.y][last.x] = EMPTY;
+            }
+          }
+          state.lastMove = state.history.length ? [state.history[state.history.length - 1].x, state.history[state.history.length - 1].y] : null;
+          state.turn = BLACK;
+          state.gameOver = false;
+          state.winLine = null;
+          state.undoLeft = 1;
+          pendingPos = null;
+          aiThinking = false;
+          document.getElementById('review-modal').classList.add('hidden');
+          document.getElementById('result-modal').classList.add('hidden');
+          renderBoard(); updateUI();
+          showToast(lang === 'ko' ? '이제 흑냥이 차례예요! 다시 도전해 보세요.' : 'Your turn! Try again.', 'bg-emerald-500');
+        };
+
+        if (state.reviewRetryUsed >= 1) {
+          showRewardAd(lang === 'ko' ? '광고 시청 후 놓친 비수 다시 풀기!' : 'Watch ad to retry!', doRetry);
+        } else {
+          doRetry();
+        }
       });
 
       // ===== Init =====
