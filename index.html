@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>냥곰 오목 (Nyang-Gom Omok) v4.0.1</title>
+  <title>냥곰 오목 (Nyang-Gom Omok) v4.1.0</title>
   <style>
     /* =========================================================================
        냥곰 오목 (Nyang-Gom Omok) v3.0.0
@@ -752,6 +752,55 @@
       font-weight: 900;
       text-transform: uppercase;
     }
+    .pub-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 900;
+      color: #78350f;
+    }
+    .pub-list {
+      width: 100%;
+      max-height: 140px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      text-align: left;
+    }
+    .pub-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 9px;
+      border-radius: 10px;
+      background: #fff;
+      border: 1.5px solid #fde68a;
+      font-size: 12px;
+    }
+    .pub-info { min-width: 0; flex: 1; }
+    .pub-host {
+      font-weight: 800;
+      color: #451a03;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .pub-rule {
+      font-size: 10px;
+      font-weight: 700;
+      color: #047857;
+    }
+    .pub-empty {
+      font-size: 11px;
+      color: var(--ink-soft);
+      text-align: center;
+      padding: 12px 6px;
+      background: rgba(255, 255, 255, 0.7);
+      border-radius: 10px;
+    }
 
     /* Animations */
     @keyframes popIn {
@@ -787,7 +836,7 @@
         <div class="title-wrap">
           <div class="title-row">
             <h1 id="app-title">냥곰 오목</h1>
-            <span class="ver-pill">v4.0.1</span>
+            <span class="ver-pill">v4.1.0</span>
           </div>
           <div id="mode-subtitle">AI 1단계</div>
         </div>
@@ -897,7 +946,7 @@
       <div>
         <div class="home-title-row">
           <h2 id="home-title">냥곰 오목</h2>
-          <span class="ver-pill">v4.0.1</span>
+          <span class="ver-pill">v4.1.0</span>
         </div>
         <p id="home-subtitle">귀여운 흑냥이 vs 백곰의 파스텔 오목!</p>
       </div>
@@ -1003,20 +1052,34 @@
     </div>
   </div>
 
-  <!-- Online 1:1 Multiplayer Modal -->
+  <!-- Online 1:1 Multiplayer Modal (Public Lobby + Quick Match + Private Friend Room) -->
   <div id="online-modal" class="modal-backdrop hidden">
-    <div class="game-card modal-box" style="max-width:390px;">
+    <div class="game-card modal-box" style="max-width:400px;">
       <h3 id="online-title" class="modal-title" style="font-size:20px;">🌐 온라인 1:1 실시간 대전</h3>
-      <p id="online-sub" class="modal-desc">친구와 방 코드로 겨루거나 빠른 랜덤 매칭을 시작해 보세요!</p>
+      <p id="online-sub" class="modal-desc">공개 방에 코드 없이 바로 입장하거나 친구 방을 만들어 보세요!</p>
 
       <!-- Lobby Controls -->
       <div id="online-lobby-view" class="menu-stack">
         <div class="lb-form">
           <input id="online-nick-input" class="lb-input" type="text" maxlength="14" placeholder="내 닉네임 (예: 치즈냥이)" />
         </div>
-        <button id="btn-online-quick" class="btn-pill btn-lg btn-indigo" type="button">⚡ 빠른 랜덤 매칭 (15초 대기)</button>
+
+        <!-- Public Waiting Rooms List (1-Click Join, No Code Needed!) -->
         <div class="online-box">
-          <button id="btn-online-create" class="btn-pill btn-md btn-green" type="button">🔑 친구 대전 방 만들기</button>
+          <div class="pub-head">
+            <span id="pub-rooms-title">🟢 실시간 공개 대기 방</span>
+            <button id="btn-refresh-rooms" class="btn-pill chip-btn" style="height:26px;font-size:11px;" type="button">🔄 새로고침</button>
+          </div>
+          <div id="public-rooms-list" class="pub-list"></div>
+          <div class="row-2">
+            <button id="btn-online-public" class="btn-pill btn-md btn-indigo" type="button">🌐 공개 방 만들기</button>
+            <button id="btn-online-quick" class="btn-pill btn-md btn-sky" type="button">⚡ 빠른 랜덤 매칭</button>
+          </div>
+        </div>
+
+        <!-- Private Friend Room (Code / Invite Link) -->
+        <div class="online-box">
+          <button id="btn-online-create" class="btn-pill btn-md btn-green" type="button">🔑 친구 비공개 방 만들기</button>
           <div class="lb-form">
             <input id="online-code-input" class="lb-input code-input" type="text" maxlength="6" placeholder="방 코드" />
             <button id="btn-online-join" class="btn-pill btn-sm btn-amber" style="flex:1;" type="button">🚪 코드 입장</button>
@@ -1033,8 +1096,8 @@
           <button id="btn-copy-link" class="btn-pill btn-md btn-outline-green" type="button">🔗 초대 링크</button>
         </div>
         <div id="online-timeout-row" class="menu-stack hidden">
-          <button id="btn-quick-ai-fallback" class="btn-pill btn-lg btn-green" type="button">🤖 비슷한 급수 AI와 바로 대국</button>
-          <button id="btn-quick-retry" class="btn-pill btn-md btn-outline-amber" type="button">🔄 다시 상대 찾기</button>
+          <button id="btn-quick-ai-fallback" class="btn-pill btn-lg btn-green" type="button">🤖 기다리는 대신 AI와 바로 대국</button>
+          <button id="btn-quick-retry" class="btn-pill btn-md btn-outline-amber" type="button">🔄 공개 대기실로 돌아가기</button>
         </div>
       </div>
 
@@ -1060,7 +1123,7 @@
   <script>
     (() => {
       // ===== Core Constants =====
-      const GAME_VERSION = 'v4.0.1';
+      const GAME_VERSION = 'v4.1.0';
       const MAX_AI_STAGE = 20;
       const SIZE = 15, EMPTY = 0, BLACK = 1, WHITE = 2;
       const BOARD_PX = 600, MARGIN = 32, STEP = (BOARD_PX - MARGIN * 2) / (SIZE - 1);
@@ -1173,19 +1236,25 @@
           btnOpenLb: '🏆 명예의 전당',
           btnResume: '▶️ 이어서 두기',
           onlineTitle: '🌐 온라인 1:1 실시간 대전',
-          onlineSub: '친구와 방 코드로 겨루거나 빠른 랜덤 매칭을 시작해 보세요!',
+          onlineSub: '공개 방에 코드 없이 바로 입장하거나 친구 방을 만들어 보세요!',
           onlineNickPh: '내 닉네임 (예: 치즈냥이)',
-          onlineQuickBtn: '⚡ 빠른 랜덤 매칭 (15초 대기)',
-          onlineCreateBtn: '🔑 친구 대전 방 만들기',
+          pubRoomsTitle: '🟢 실시간 공개 대기 방',
+          pubRefresh: '🔄 새로고침',
+          pubJoinBtn: '입장',
+          pubEmpty: '현재 대기 중인 공개 방이 없어요. 공개 방을 만들어 보세요!',
+          pubMakeBtn: '🌐 공개 방 만들기',
+          onlineQuickBtn: '⚡ 빠른 랜덤 매칭',
+          onlineCreateBtn: '🔑 친구 비공개 방 만들기',
           onlineCodePh: '방 코드',
           onlineJoinBtn: '🚪 코드 입장',
           onlineCopyCode: '📋 코드 복사',
           onlineCopyLink: '🔗 초대 링크',
-          onlineAiFallback: '🤖 비슷한 급수 AI와 바로 대국',
-          onlineQuickRetry: '🔄 다시 상대 찾기',
+          onlineAiFallback: '🤖 기다리는 대신 AI와 바로 대국',
+          onlineQuickRetry: '🔄 공개 대기실로 돌아가기',
           onlineWaitFriend: '친구가 위 방 코드로 입장하길 기다리는 중...',
-          onlineWaitQuick: (s) => `실시간 상대 찾는 중... (${s}초)`,
-          onlineTimeout: '현재 대기 중인 상대가 없어요! 바로 AI와 한 판 두시겠어요?',
+          onlineWaitPublic: '공개 대기실에 방이 열렸어요! 아무나 입장하면 즉시 시작됩니다.',
+          onlineWaitQuick: (s) => `공개 방 대기 중... (${s}초)`,
+          onlineTimeout: '아직 들어온 상대가 없어요! 계속 기다리거나 AI와 두실 수 있어요.',
           onlineMatched: (opp) => `🎉 ${opp}님과 매칭 완료! 대국을 시작합니다!`,
           onlineCopied: '복사 완료! 친구에게 보내보세요 📋',
           onlineNeedCode: '4자리 방 코드를 입력해 주세요!',
@@ -1283,19 +1352,25 @@
           btnOpenLb: '🏆 Leaderboard',
           btnResume: '▶️ Resume',
           onlineTitle: '🌐 Online 1v1 Live Match',
-          onlineSub: 'Play a friend by room code or jump into Quick Match!',
+          onlineSub: 'Join any public room with 1 click or create a private friend room!',
           onlineNickPh: 'Your Nickname',
-          onlineQuickBtn: '⚡ Quick Random Match (15s)',
-          onlineCreateBtn: '🔑 Create Friend Room',
+          pubRoomsTitle: '🟢 Live Public Rooms',
+          pubRefresh: '🔄 Refresh',
+          pubJoinBtn: 'Join',
+          pubEmpty: 'No public rooms waiting yet. Open one for anyone to join!',
+          pubMakeBtn: '🌐 Open Public Room',
+          onlineQuickBtn: '⚡ Quick Match',
+          onlineCreateBtn: '🔑 Private Friend Room',
           onlineCodePh: 'Code',
           onlineJoinBtn: '🚪 Join',
           onlineCopyCode: '📋 Copy Code',
           onlineCopyLink: '🔗 Invite Link',
-          onlineAiFallback: '🤖 Play Matching AI Now',
-          onlineQuickRetry: '🔄 Search Again',
+          onlineAiFallback: '🤖 Play Matching AI Instead',
+          onlineQuickRetry: '🔄 Back to Public Lobby',
           onlineWaitFriend: 'Waiting for your friend to enter this code...',
-          onlineWaitQuick: (s) => `Searching for live opponent... (${s}s)`,
-          onlineTimeout: 'No live opponent found right now. Play a matching AI?',
+          onlineWaitPublic: 'Your public room is live! Match starts as soon as anyone joins.',
+          onlineWaitQuick: (s) => `Public room open... (${s}s)`,
+          onlineTimeout: 'No one joined yet! Keep waiting or play a matching AI.',
           onlineMatched: (opp) => `🎉 Matched with ${opp}! Game On!`,
           onlineCopied: 'Copied! Share it with your friend 📋',
           onlineNeedCode: 'Please enter a 4-digit room code!',
@@ -1436,6 +1511,8 @@
         guestNick: '',
         pollTimer: null,
         waitTimer: null,
+        lobbyTimer: null,
+        heartbeatTimer: null,
         waitSec: 15,
         busy: false,
         rematchRequested: false
@@ -2598,6 +2675,9 @@
         document.getElementById('online-title').textContent = t.onlineTitle;
         document.getElementById('online-sub').textContent = t.onlineSub;
         document.getElementById('online-nick-input').placeholder = t.onlineNickPh;
+        document.getElementById('pub-rooms-title').textContent = t.pubRoomsTitle;
+        document.getElementById('btn-refresh-rooms').textContent = t.pubRefresh;
+        document.getElementById('btn-online-public').textContent = t.pubMakeBtn;
         document.getElementById('btn-online-quick').textContent = t.onlineQuickBtn;
         document.getElementById('btn-online-create').textContent = t.onlineCreateBtn;
         document.getElementById('online-code-input').placeholder = t.onlineCodePh;
@@ -2955,10 +3035,12 @@
         openLeaderboardModal();
       }
 
-      // ===== Realtime Online 1:1 Multiplayer Engine (Supabase omok_rooms) =====
+      // ===== Realtime Online 1:1 Multiplayer Engine (Public Lobby + Quick Match + Private Rooms) =====
       function stopOnlinePolling() {
         if (online.pollTimer) { clearInterval(online.pollTimer); online.pollTimer = null; }
         if (online.waitTimer) { clearInterval(online.waitTimer); online.waitTimer = null; }
+        if (online.lobbyTimer) { clearInterval(online.lobbyTimer); online.lobbyTimer = null; }
+        if (online.heartbeatTimer) { clearInterval(online.heartbeatTimer); online.heartbeatTimer = null; }
       }
 
       async function closeWaitingRoomIfNeeded() {
@@ -2990,9 +3072,51 @@
 
       function getOnlineNickname() {
         const inp = document.getElementById('online-nick-input').value.trim().slice(0, 14);
-        const nick = inp || stats.nickname || (lang === 'ko' ? '길냥이' : 'AlleyCat');
+        const base = inp || stats.nickname || (lang === 'ko' ? '길냥이' : 'AlleyCat');
         if (inp) { stats.nickname = inp; saveStats(); }
-        return nick;
+        const rk = getRankInfo(stats.rankPoints);
+        return `${base} (${lang === 'ko' ? rk.ko : rk.en})`;
+      }
+
+      async function fetchPublicRooms() {
+        const t = I18N[lang];
+        const listEl = document.getElementById('public-rooms-list');
+        if (!listEl || !isSupabaseConfigured()) return;
+        try {
+          const cutoff = new Date(Date.now() - 90000).toISOString();
+          const url = `${SUPABASE_URL.replace(/\/$/, '')}/rest/v1/${SUPABASE_ROOMS_TABLE}?mode=eq.quick&status=eq.waiting&host_id=neq.${encodeURIComponent(myClientId)}&updated_at=gt.${encodeURIComponent(cutoff)}&order=created_at.desc&limit=12`;
+          const res = await fetch(url, { headers: getSupabaseHeaders() });
+          if (!res.ok) return;
+          const rows = await res.json();
+          listEl.innerHTML = '';
+          if (!Array.isArray(rows) || !rows.length) {
+            const emp = document.createElement('div');
+            emp.className = 'pub-empty';
+            emp.textContent = t.pubEmpty;
+            listEl.appendChild(emp);
+            return;
+          }
+          rows.forEach(room => {
+            const row = document.createElement('div');
+            row.className = 'pub-row';
+            const info = document.createElement('div');
+            info.className = 'pub-info';
+            const host = document.createElement('div');
+            host.className = 'pub-host';
+            host.textContent = `🟢 ${room.host_nick || t.black}`;
+            const rule = document.createElement('div');
+            rule.className = 'pub-rule';
+            rule.textContent = `${room.renju_rule !== false ? t.ruleRenju : t.ruleFree} · #${room.code}`;
+            info.append(host, rule);
+            const joinBtn = document.createElement('button');
+            joinBtn.type = 'button';
+            joinBtn.className = 'btn-pill btn-sm btn-green';
+            joinBtn.textContent = t.pubJoinBtn;
+            joinBtn.addEventListener('click', () => joinOnlineRoomByCode(room.code));
+            row.append(info, joinBtn);
+            listEl.appendChild(row);
+          });
+        } catch (_) {}
       }
 
       function openOnlineModal(prefillCode = '') {
@@ -3004,16 +3128,22 @@
         document.getElementById('online-timeout-row').classList.add('hidden');
         document.getElementById('online-share-row').classList.remove('hidden');
         document.getElementById('online-modal').classList.remove('hidden');
+        fetchPublicRooms();
+        online.lobbyTimer = setInterval(() => {
+          const inLobby = !document.getElementById('online-modal').classList.contains('hidden')
+            && !document.getElementById('online-lobby-view').classList.contains('hidden');
+          if (inLobby) fetchPublicRooms();
+        }, 4000);
       }
 
-      function showOnlineWaitView(code, isQuick) {
+      function showOnlineWaitView(code, isPublic) {
         const t = I18N[lang];
         document.getElementById('online-lobby-view').classList.add('hidden');
         document.getElementById('online-wait-view').classList.remove('hidden');
-        document.getElementById('online-room-code').textContent = code;
-        document.getElementById('online-share-row').classList.toggle('hidden', isQuick);
-        document.getElementById('online-timeout-row').classList.add('hidden');
-        document.getElementById('online-wait-status').textContent = isQuick ? t.onlineWaitQuick(15) : t.onlineWaitFriend;
+        document.getElementById('online-room-code').textContent = isPublic ? `🌐 #${code}` : code;
+        document.getElementById('online-share-row').classList.toggle('hidden', isPublic);
+        document.getElementById('online-timeout-row').classList.toggle('hidden', !isPublic);
+        document.getElementById('online-wait-status').textContent = isPublic ? t.onlineWaitPublic : t.onlineWaitFriend;
       }
 
       function enterOnlineMatch(room, myRole) {
@@ -3172,19 +3302,15 @@
           stopOnlinePolling();
           online.pollTimer = setInterval(pollOnlineRoom, 1200);
           if (mode === 'quick') {
-            online.waitSec = 15;
-            online.waitTimer = setInterval(() => {
-              online.waitSec--;
-              const stEl = document.getElementById('online-wait-status');
-              if (online.waitSec > 0) {
-                stEl.textContent = t.onlineWaitQuick(online.waitSec);
-              } else {
-                stopOnlinePolling();
-                closeWaitingRoomIfNeeded();
-                stEl.textContent = t.onlineTimeout;
-                document.getElementById('online-timeout-row').classList.remove('hidden');
-              }
-            }, 1000);
+            // Keep public room alive in the lobby list with gentle 10s heartbeat until someone joins or user leaves!
+            online.heartbeatTimer = setInterval(() => {
+              if (!online.code || online.active) return;
+              fetch(`${SUPABASE_URL.replace(/\/$/, '')}/rest/v1/${SUPABASE_ROOMS_TABLE}?code=eq.${encodeURIComponent(online.code)}&status=eq.waiting`, {
+                method: 'PATCH',
+                headers: getSupabaseHeaders({ 'Content-Type': 'application/json', Prefer: 'return=minimal' }),
+                body: JSON.stringify({ updated_at: new Date().toISOString() })
+              }).catch(() => {});
+            }, 10000);
           }
         } catch (_) {
           showToast(t.onlineErrServer, 'rose');
@@ -3594,6 +3720,8 @@
 
       // Online Multiplayer Modal Bindings
       document.getElementById('btn-open-online').addEventListener('click', () => openOnlineModal(''));
+      document.getElementById('btn-refresh-rooms').addEventListener('click', fetchPublicRooms);
+      document.getElementById('btn-online-public').addEventListener('click', () => createOnlineRoom('quick'));
       document.getElementById('btn-online-quick').addEventListener('click', startQuickMatch);
       document.getElementById('btn-online-create').addEventListener('click', () => createOnlineRoom('private'));
       document.getElementById('btn-online-join').addEventListener('click', () => {
@@ -3620,7 +3748,10 @@
         const recLv = Math.min(MAX_AI_STAGE, Math.max(1, getMaxClearedLevel() + 1));
         startGame('ai', recLv);
       });
-      document.getElementById('btn-quick-retry').addEventListener('click', startQuickMatch);
+      document.getElementById('btn-quick-retry').addEventListener('click', () => {
+        leaveOnlineMode();
+        openOnlineModal('');
+      });
       document.getElementById('btn-online-close').addEventListener('click', () => {
         leaveOnlineMode();
         document.getElementById('online-modal').classList.add('hidden');
