@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>냥곰 오목 (Nyang-Gom Omok) v4.1.2</title>
+  <title>냥곰 오목 (Nyang-Gom Omok) v4.2.0</title>
   <style>
     /* =========================================================================
        냥곰 오목 (Nyang-Gom Omok) v3.0.0
@@ -236,6 +236,50 @@
       font-size: 10px;
       font-weight: 800;
       color: #ea580c;
+    }
+    #turn-timer {
+      display: block;
+      font-size: 11px;
+      font-weight: 900;
+      color: #4f46e5;
+      margin-top: 1px;
+    }
+    #turn-timer.urgent {
+      color: #e11d48;
+      animation: pulseRing 0.8s ease-in-out infinite;
+    }
+
+    /* Background Public Room Standby Banner (Shown while practicing vs AI!) */
+    #standby-banner {
+      padding: 6px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      border-color: #34d399;
+      background: linear-gradient(135deg, #ecfdf5, #eef2ff);
+    }
+    .standby-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      font-size: 12px;
+      font-weight: 800;
+      color: #065f46;
+    }
+    .standby-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #10b981;
+      flex-shrink: 0;
+      animation: pulseRing 1s ease-in-out infinite;
+    }
+    .standby-txt {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     /* Puzzle Banner */
@@ -844,7 +888,7 @@
         <div class="title-wrap">
           <div class="title-row">
             <h1 id="app-title">냥곰 오목</h1>
-            <span class="ver-pill">v4.1.2</span>
+            <span class="ver-pill">v4.2.0</span>
           </div>
           <div id="mode-subtitle">AI 1단계</div>
         </div>
@@ -869,6 +913,7 @@
       <div class="center-counter">
         <span id="move-counter">0수</span>
         <span id="streak-mini"></span>
+        <span id="turn-timer" class="hidden">⏱ 30s</span>
       </div>
       <div id="card-white" class="player-card right-side">
         <div class="player-info">
@@ -877,6 +922,15 @@
         </div>
         <div id="avatar-white" class="avatar-box"></div>
       </div>
+    </div>
+
+    <!-- Background Standby Banner (Public Room Waiting while Playing AI) -->
+    <div id="standby-banner" class="game-card hidden">
+      <div class="standby-left">
+        <span class="standby-dot"></span>
+        <span id="standby-text" class="standby-txt">공개 방 대기 중 · 상대 입장 시 자동 1:1 전환!</span>
+      </div>
+      <button id="btn-cancel-standby" class="btn-pill chip-btn btn-rose-soft" style="height:26px;font-size:11px;" type="button">대기 취소</button>
     </div>
 
     <!-- Puzzle Banner -->
@@ -954,7 +1008,7 @@
       <div>
         <div class="home-title-row">
           <h2 id="home-title">냥곰 오목</h2>
-          <span class="ver-pill">v4.1.2</span>
+          <span class="ver-pill">v4.2.0</span>
         </div>
         <p id="home-subtitle">귀여운 흑냥이 vs 백곰의 파스텔 오목!</p>
       </div>
@@ -1111,7 +1165,7 @@
           <button id="btn-copy-link" class="btn-pill btn-md btn-outline-green" type="button">🔗 초대 링크</button>
         </div>
         <div id="online-timeout-row" class="menu-stack hidden">
-          <button id="btn-quick-ai-fallback" class="btn-pill btn-lg btn-green" type="button">🤖 기다리는 대신 AI와 바로 대국</button>
+          <button id="btn-quick-ai-fallback" class="btn-pill btn-lg btn-green" type="button">🤖 AI 연습하며 기다리기 (입장 시 자동 전환)</button>
           <button id="btn-quick-retry" class="btn-pill btn-md btn-outline-amber" type="button">🔄 공개 대기실로 돌아가기</button>
         </div>
       </div>
@@ -1138,8 +1192,9 @@
   <script>
     (() => {
       // ===== Core Constants =====
-      const GAME_VERSION = 'v4.1.2';
+      const GAME_VERSION = 'v4.2.0';
       const MAX_AI_STAGE = 20;
+      const ONLINE_TURN_SECONDS = 30;
       const SIZE = 15, EMPTY = 0, BLACK = 1, WHITE = 2;
       const BOARD_PX = 600, MARGIN = 32, STEP = (BOARD_PX - MARGIN * 2) / (SIZE - 1);
       const DIRS = [[1, 0], [0, 1], [1, 1], [1, -1]];
@@ -1266,7 +1321,12 @@
           onlineJoinBtn: '🚪 코드 입장',
           onlineCopyCode: '📋 코드 복사',
           onlineCopyLink: '🔗 초대 링크',
-          onlineAiFallback: '🤖 기다리는 대신 AI와 바로 대국',
+          onlineAiFallback: '🤖 AI 연습하며 기다리기 (입장 시 자동 전환)',
+          standbyBannerTxt: '공개 방 대기 중 · 상대 입장 시 자동 1:1 전환!',
+          standbyCancelBtn: '대기 취소',
+          standbyCanceled: '공개 방 대기를 취소했어요.',
+          standbyStarted: '공개 방을 열어둔 채 AI 연습을 시작해요! 상대가 오면 자동 입장됩니다.',
+          standbyAutoJoin: (opp) => `🎉 ${opp}님이 공개 방에 입장! 실시간 1:1 대국으로 자동 전환!`,
           onlineQuickRetry: '🔄 공개 대기실로 돌아가기',
           onlineWaitFriend: '친구가 위 방 코드로 입장하길 기다리는 중...',
           onlinePublicWaitBanner: '🟢 공개 방 개설 완료 · 상대 입장 대기 중...',
@@ -1281,6 +1341,8 @@
           onlineRematchWait: '상대의 재대국 수락을 기다리는 중...',
           onlineRematchStart: '🔄 재대국이 시작됐어요!',
           onlineWinBonus: '🌐 온라인 1:1 승리! (+25pt)',
+          onlineOppTimeoutAI: (lv) => `⏱ 상대 응답 없음! 내 급수 AI(St.${lv})가 이어서 대국합니다!`,
+          onlineMyTimeout: '⏱ 제한 시간(30초) 초과로 시간패 처리됐어요!',
           modeOnline: (code) => `🔑 친구 대전 #${code}`,
           modeOnlinePublic: '🌐 온라인 공개 대전',
           oppThinking: '상대 수읽기 중...',
@@ -1386,7 +1448,12 @@
           onlineJoinBtn: '🚪 Join',
           onlineCopyCode: '📋 Copy Code',
           onlineCopyLink: '🔗 Invite Link',
-          onlineAiFallback: '🤖 Play Matching AI Instead',
+          onlineAiFallback: '🤖 Practice vs AI While Waiting (Auto-Join)',
+          standbyBannerTxt: 'Public room open · Auto-joining when opponent arrives!',
+          standbyCancelBtn: 'Cancel',
+          standbyCanceled: 'Public room standby canceled.',
+          standbyStarted: 'Practicing vs AI while your public room stays open!',
+          standbyAutoJoin: (opp) => `🎉 ${opp} joined your room! Switching to live 1v1!`,
           onlineQuickRetry: '🔄 Back to Public Lobby',
           onlineWaitFriend: 'Waiting for your friend to enter this code...',
           onlinePublicWaitBanner: '🟢 Public Room Open · Waiting for Opponent...',
@@ -1401,6 +1468,8 @@
           onlineRematchWait: 'Waiting for opponent to accept rematch...',
           onlineRematchStart: '🔄 Rematch started!',
           onlineWinBonus: '🌐 Online 1v1 Victory! (+25pt)',
+          onlineOppTimeoutAI: (lv) => `⏱ Opponent timed out! Matching AI (St.${lv}) takes over!`,
+          onlineMyTimeout: '⏱ Time out (30s)! Match forfeited.',
           modeOnline: (code) => `🔑 Friend Match #${code}`,
           modeOnlinePublic: '🌐 Live Public Match',
           oppThinking: 'Opponent thinking...',
@@ -1526,6 +1595,7 @@
       const myClientId = 'ng_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-3);
       const online = {
         active: false,
+        standby: false, // true when public room stays open in background during AI practice!
         code: '',
         mode: 'private',
         role: 'host', // 'host' (BLACK) | 'guest' (WHITE)
@@ -1536,6 +1606,8 @@
         waitTimer: null,
         lobbyTimer: null,
         heartbeatTimer: null,
+        turnTimer: null,
+        turnLeft: ONLINE_TURN_SECONDS,
         waitSec: 15,
         busy: false,
         rematchRequested: false
@@ -2709,6 +2781,9 @@
         document.getElementById('btn-copy-code').textContent = t.onlineCopyCode;
         document.getElementById('btn-copy-link').textContent = t.onlineCopyLink;
         document.getElementById('btn-quick-ai-fallback').textContent = t.onlineAiFallback;
+        document.getElementById('standby-text').textContent = t.standbyBannerTxt;
+        document.getElementById('btn-cancel-standby').textContent = t.standbyCancelBtn;
+        document.getElementById('standby-banner').classList.toggle('hidden', !online.standby);
         document.getElementById('btn-quick-retry').textContent = t.onlineQuickRetry;
         document.getElementById('btn-online-close').textContent = t.btnClose;
         document.getElementById('btn-rematch').textContent = t.btnRematch;
@@ -3060,11 +3135,95 @@
       }
 
       // ===== Realtime Online 1:1 Multiplayer Engine (Public Lobby + Quick Match + Private Rooms) =====
+      function getMatchedAILevelForRank() {
+        // Map player's 27-rank index (0..26) smoothly onto AI Stage 1..20!
+        let rankIdx = 0;
+        for (let i = 0; i < RANKS.length; i++) {
+          if (stats.rankPoints >= RANKS[i].pts) rankIdx = i;
+        }
+        return Math.max(1, Math.min(MAX_AI_STAGE, Math.round(1 + (rankIdx / (RANKS.length - 1)) * (MAX_AI_STAGE - 1))));
+      }
+
+      function updateTurnTimerUI() {
+        const el = document.getElementById('turn-timer');
+        if (!el) return;
+        const show = state.mode === 'online' && online.active && !state.gameOver;
+        el.classList.toggle('hidden', !show);
+        if (!show) return;
+        el.textContent = `⏱ ${online.turnLeft}s`;
+        el.classList.toggle('urgent', online.turnLeft <= 10);
+      }
+
+      function stopOnlineTurnTimer() {
+        if (online.turnTimer) { clearInterval(online.turnTimer); online.turnTimer = null; }
+        updateTurnTimerUI();
+      }
+
+      function takeoverWithMatchedAI() {
+        const t = I18N[lang];
+        const matchedLv = getMatchedAILevelForRank();
+        const myColor = online.myColor;
+        const roomCode = online.code;
+        leaveOnlineMode();
+        // Close stale room on server silently so neither side desyncs
+        if (roomCode && isSupabaseConfigured()) {
+          fetch(`${SUPABASE_URL.replace(/\/$/, '')}/rest/v1/${SUPABASE_ROOMS_TABLE}?code=eq.${encodeURIComponent(roomCode)}`, {
+            method: 'PATCH',
+            headers: getSupabaseHeaders({ 'Content-Type': 'application/json', Prefer: 'return=minimal' }),
+            body: JSON.stringify({ status: 'finished', winner: myColor, updated_at: new Date().toISOString() })
+          }).catch(() => {});
+        }
+        // Seamlessly continue the EXACT current board against a rank-matched AI!
+        state.mode = 'ai';
+        state.aiLevel = matchedLv;
+        state.playerColor = myColor;
+        state.gameOver = false;
+        state.undoLeft = 1;
+        updateTurnTimerUI();
+        renderLevelGrid();
+        updateUI();
+        renderBoard();
+        showToast(t.onlineOppTimeoutAI(matchedLv), 'sky');
+        if (state.turn !== state.playerColor) {
+          triggerAITurn();
+        }
+      }
+
+      function resetOnlineTurnTimer() {
+        stopOnlineTurnTimer();
+        if (state.mode !== 'online' || !online.active || state.gameOver) return;
+        online.turnLeft = ONLINE_TURN_SECONDS;
+        updateTurnTimerUI();
+        online.turnTimer = setInterval(() => {
+          if (state.mode !== 'online' || !online.active || state.gameOver) {
+            stopOnlineTurnTimer();
+            return;
+          }
+          online.turnLeft--;
+          updateTurnTimerUI();
+          if (online.turnLeft <= 5 && online.turnLeft > 0) {
+            sound.beep(660, 0.05, 'sine', 0.06);
+          }
+          if (online.turnLeft <= 0) {
+            stopOnlineTurnTimer();
+            if (state.turn !== online.myColor) {
+              // Opponent AFK/disconnected -> seamlessly hand opponent's seat to a rank-matched AI!
+              takeoverWithMatchedAI();
+            } else {
+              // My own turn timed out -> fair timeout forfeit
+              showToast(I18N[lang].onlineMyTimeout, 'rose');
+              resignOnlineMatch();
+            }
+          }
+        }, 1000);
+      }
+
       function stopOnlinePolling() {
         if (online.pollTimer) { clearInterval(online.pollTimer); online.pollTimer = null; }
         if (online.waitTimer) { clearInterval(online.waitTimer); online.waitTimer = null; }
         if (online.lobbyTimer) { clearInterval(online.lobbyTimer); online.lobbyTimer = null; }
         if (online.heartbeatTimer) { clearInterval(online.heartbeatTimer); online.heartbeatTimer = null; }
+        stopOnlineTurnTimer();
       }
 
       async function closeWaitingRoomIfNeeded() {
@@ -3085,9 +3244,12 @@
         stopOnlinePolling();
         closeWaitingRoomIfNeeded();
         online.active = false;
+        online.standby = false;
         online.code = '';
         online.busy = false;
         online.rematchRequested = false;
+        const sb = document.getElementById('standby-banner');
+        if (sb) sb.classList.add('hidden');
       }
 
       function genRoomCode() {
@@ -3189,8 +3351,10 @@
 
       function enterOnlineMatch(room, myRole) {
         const t = I18N[lang];
+        const wasStandby = online.standby;
         stopOnlinePolling();
         online.active = true;
+        online.standby = false;
         online.code = room.code;
         online.mode = room.mode || online.mode;
         online.role = myRole;
@@ -3214,10 +3378,13 @@
         document.getElementById('home-modal').classList.add('hidden');
         document.getElementById('online-modal').classList.add('hidden');
         document.getElementById('result-modal').classList.add('hidden');
+        document.getElementById('review-modal').classList.add('hidden');
+        document.getElementById('standby-banner').classList.add('hidden');
 
         applyOnlineRoomState(room, true);
+        resetOnlineTurnTimer();
         const oppName = myRole === 'host' ? online.guestNick : online.hostNick;
-        showToast(t.onlineMatched(oppName), 'emerald');
+        showToast(wasStandby ? t.standbyAutoJoin(oppName) : t.onlineMatched(oppName), 'emerald');
         sound.win();
 
         online.pollTimer = setInterval(pollOnlineRoom, 1200);
@@ -3242,6 +3409,7 @@
           showToast(I18N[lang].onlineRematchStart, 'emerald');
           renderBoard();
           updateUI();
+          resetOnlineTurnTimer();
           return;
         }
 
@@ -3274,12 +3442,14 @@
           state.lastMove = nh.length ? [nh[nh.length - 1].x, nh[nh.length - 1].y] : null;
           if (!isInitial && nh.length > prevLen) {
             sound.place(nh[nh.length - 1].color === BLACK);
+            resetOnlineTurnTimer();
           }
         }
 
         state.turn = room.turn || BLACK;
         if (room.status === 'finished' && !state.gameOver) {
           state.gameOver = true;
+          stopOnlineTurnTimer();
           const last = state.history[state.history.length - 1];
           if (last) state.winLine = checkWin(state.board, last.x, last.y, last.color);
           const w = room.winner === 3 ? 0 : (room.winner || 0);
@@ -3453,9 +3623,9 @@
         const nextStatus = (win || isDraw) ? 'finished' : 'playing';
         const nextWinner = win ? online.myColor : isDraw ? 3 : 0;
 
-        if (win) { state.winLine = win; state.gameOver = true; sound.win(); }
-        else if (isDraw) { state.gameOver = true; }
-        else { state.turn = nextTurn; }
+        if (win) { state.winLine = win; state.gameOver = true; stopOnlineTurnTimer(); sound.win(); }
+        else if (isDraw) { state.gameOver = true; stopOnlineTurnTimer(); }
+        else { state.turn = nextTurn; resetOnlineTurnTimer(); }
 
         renderBoard();
         updateUI();
@@ -3482,6 +3652,7 @@
       async function resignOnlineMatch() {
         const oppColor = online.myColor === BLACK ? WHITE : BLACK;
         state.gameOver = true;
+        stopOnlineTurnTimer();
         try {
           await fetch(`${SUPABASE_URL.replace(/\/$/, '')}/rest/v1/${SUPABASE_ROOMS_TABLE}?code=eq.${encodeURIComponent(online.code)}`, {
             method: 'PATCH',
@@ -3511,8 +3682,8 @@
       }
 
       // ===== Game Start =====
-      function startGame(mode, aiLevel = state.aiLevel) {
-        leaveOnlineMode();
+      function startGame(mode, aiLevel = state.aiLevel, keepStandby = false) {
+        if (!keepStandby) leaveOnlineMode();
         state.mode = mode;
         state.aiLevel = aiLevel;
         state.board = emptyBoard();
@@ -3569,7 +3740,7 @@
       });
       document.getElementById('btn-rematch').addEventListener('click', () => {
         if (state.mode === 'online') requestOnlineRematch();
-        else startGame(state.mode, state.aiLevel);
+        else startGame(state.mode, state.aiLevel, online.standby);
       });
       document.getElementById('btn-next-level').addEventListener('click', () => {
         const nextLv = Math.min(MAX_AI_STAGE, state.aiLevel + 1);
@@ -3790,10 +3961,21 @@
         showToast(I18N[lang].onlineCopied, 'emerald');
       });
       document.getElementById('btn-quick-ai-fallback').addEventListener('click', () => {
-        leaveOnlineMode();
+        // Keep public room ALIVE in background while practicing vs AI! Auto-joins as soon as a player enters!
+        if (online.lobbyTimer) { clearInterval(online.lobbyTimer); online.lobbyTimer = null; }
+        online.standby = Boolean(online.code && online.mode === 'quick');
         document.getElementById('online-modal').classList.add('hidden');
-        const recLv = Math.min(MAX_AI_STAGE, Math.max(1, getMaxClearedLevel() + 1));
-        startGame('ai', recLv);
+        const recLv = getMatchedAILevelForRank();
+        startGame('ai', recLv, online.standby);
+        if (online.standby) {
+          document.getElementById('standby-banner').classList.remove('hidden');
+          showToast(I18N[lang].standbyStarted, 'sky');
+        }
+      });
+      document.getElementById('btn-cancel-standby').addEventListener('click', () => {
+        leaveOnlineMode();
+        updateUI();
+        showToast(I18N[lang].standbyCanceled, 'amber');
       });
       document.getElementById('btn-quick-retry').addEventListener('click', () => {
         leaveOnlineMode();
