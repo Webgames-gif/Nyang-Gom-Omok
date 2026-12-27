@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>냥곰 오목 (Nyang-Gom Omok) v4.1.1</title>
+  <title>냥곰 오목 (Nyang-Gom Omok) v4.1.2</title>
   <style>
     /* =========================================================================
        냥곰 오목 (Nyang-Gom Omok) v3.0.0
@@ -844,7 +844,7 @@
         <div class="title-wrap">
           <div class="title-row">
             <h1 id="app-title">냥곰 오목</h1>
-            <span class="ver-pill">v4.1.1</span>
+            <span class="ver-pill">v4.1.2</span>
           </div>
           <div id="mode-subtitle">AI 1단계</div>
         </div>
@@ -954,7 +954,7 @@
       <div>
         <div class="home-title-row">
           <h2 id="home-title">냥곰 오목</h2>
-          <span class="ver-pill">v4.1.1</span>
+          <span class="ver-pill">v4.1.2</span>
         </div>
         <p id="home-subtitle">귀여운 흑냥이 vs 백곰의 파스텔 오목!</p>
       </div>
@@ -1099,6 +1099,13 @@
       <div id="online-wait-view" class="menu-stack hidden">
         <div id="online-room-code" class="room-code-big">0000</div>
         <div id="online-wait-status" class="online-wait-txt">상대를 기다리는 중...</div>
+        <div id="wait-public-rooms-box" class="online-box hidden">
+          <div class="pub-head">
+            <span id="wait-pub-title">⚡ 다른 공개 대기 방 (바로 입장 가능)</span>
+            <button id="btn-wait-refresh" class="btn-pill chip-btn" style="height:24px;font-size:10px;" type="button">🔄</button>
+          </div>
+          <div id="wait-public-rooms-list" class="pub-list" style="max-height:110px;"></div>
+        </div>
         <div id="online-share-row" class="row-2">
           <button id="btn-copy-code" class="btn-pill btn-md btn-outline-amber" type="button">📋 코드 복사</button>
           <button id="btn-copy-link" class="btn-pill btn-md btn-outline-green" type="button">🔗 초대 링크</button>
@@ -1131,7 +1138,7 @@
   <script>
     (() => {
       // ===== Core Constants =====
-      const GAME_VERSION = 'v4.1.1';
+      const GAME_VERSION = 'v4.1.2';
       const MAX_AI_STAGE = 20;
       const SIZE = 15, EMPTY = 0, BLACK = 1, WHITE = 2;
       const BOARD_PX = 600, MARGIN = 32, STEP = (BOARD_PX - MARGIN * 2) / (SIZE - 1);
@@ -1247,6 +1254,8 @@
           onlineSub: '공개 방에 코드 없이 바로 입장하거나 친구 방을 만들어 보세요!',
           onlineNickPh: '내 닉네임 (예: 치즈냥이)',
           pubRoomsTitle: '🟢 실시간 공개 대기 방',
+          waitPubTitle: '⚡ 다른 공개 대기 방 (바로 입장 가능)',
+          waitPubEmpty: '아직 다른 공개 방이 없어요. 누군가 만들면 여기 바로 떠요!',
           pubRefresh: '🔄 새로고침',
           pubJoinBtn: '입장',
           pubEmpty: '현재 대기 중인 공개 방이 없어요. 공개 방을 만들어 보세요!',
@@ -1365,6 +1374,8 @@
           onlineSub: 'Join any public room with 1 click or create a private friend room!',
           onlineNickPh: 'Your Nickname',
           pubRoomsTitle: '🟢 Live Public Rooms',
+          waitPubTitle: '⚡ Other Open Rooms (1-Click Join)',
+          waitPubEmpty: 'No other open rooms yet. New ones appear here live!',
           pubRefresh: '🔄 Refresh',
           pubJoinBtn: 'Join',
           pubEmpty: 'No public rooms waiting yet. Open one for anyone to join!',
@@ -2688,6 +2699,7 @@
         document.getElementById('online-sub').textContent = t.onlineSub;
         document.getElementById('online-nick-input').placeholder = t.onlineNickPh;
         document.getElementById('pub-rooms-title').textContent = t.pubRoomsTitle;
+        document.getElementById('wait-pub-title').textContent = t.waitPubTitle;
         document.getElementById('btn-refresh-rooms').textContent = t.pubRefresh;
         document.getElementById('btn-online-public').textContent = t.pubMakeBtn;
         document.getElementById('btn-online-quick').textContent = t.onlineQuickBtn;
@@ -3090,44 +3102,57 @@
         return `${base} (${lang === 'ko' ? rk.ko : rk.en})`;
       }
 
+      function renderPublicRoomListInto(listEl, rows, emptyText, closeOwnFirst = false) {
+        const t = I18N[lang];
+        if (!listEl) return;
+        listEl.innerHTML = '';
+        if (!Array.isArray(rows) || !rows.length) {
+          const emp = document.createElement('div');
+          emp.className = 'pub-empty';
+          emp.textContent = emptyText;
+          listEl.appendChild(emp);
+          return;
+        }
+        rows.forEach(room => {
+          const row = document.createElement('div');
+          row.className = 'pub-row';
+          const info = document.createElement('div');
+          info.className = 'pub-info';
+          const host = document.createElement('div');
+          host.className = 'pub-host';
+          host.textContent = `🟢 ${room.host_nick || t.black}`;
+          const rule = document.createElement('div');
+          rule.className = 'pub-rule';
+          rule.textContent = room.renju_rule !== false ? t.ruleRenju : t.ruleFree;
+          info.append(host, rule);
+          const joinBtn = document.createElement('button');
+          joinBtn.type = 'button';
+          joinBtn.className = 'btn-pill btn-sm btn-green';
+          joinBtn.textContent = t.pubJoinBtn;
+          joinBtn.addEventListener('click', async () => {
+            if (closeOwnFirst) {
+              stopOnlinePolling();
+              await closeWaitingRoomIfNeeded();
+            }
+            joinOnlineRoomByCode(room.code);
+          });
+          row.append(info, joinBtn);
+          listEl.appendChild(row);
+        });
+      }
+
       async function fetchPublicRooms() {
         const t = I18N[lang];
-        const listEl = document.getElementById('public-rooms-list');
-        if (!listEl || !isSupabaseConfigured()) return;
+        if (!isSupabaseConfigured()) return;
         try {
           const cutoff = new Date(Date.now() - 90000).toISOString();
           const url = `${SUPABASE_URL.replace(/\/$/, '')}/rest/v1/${SUPABASE_ROOMS_TABLE}?mode=eq.quick&status=eq.waiting&host_id=neq.${encodeURIComponent(myClientId)}&updated_at=gt.${encodeURIComponent(cutoff)}&order=created_at.desc&limit=12`;
           const res = await fetch(url, { headers: getSupabaseHeaders() });
           if (!res.ok) return;
           const rows = await res.json();
-          listEl.innerHTML = '';
-          if (!Array.isArray(rows) || !rows.length) {
-            const emp = document.createElement('div');
-            emp.className = 'pub-empty';
-            emp.textContent = t.pubEmpty;
-            listEl.appendChild(emp);
-            return;
-          }
-          rows.forEach(room => {
-            const row = document.createElement('div');
-            row.className = 'pub-row';
-            const info = document.createElement('div');
-            info.className = 'pub-info';
-            const host = document.createElement('div');
-            host.className = 'pub-host';
-            host.textContent = `🟢 ${room.host_nick || t.black}`;
-            const rule = document.createElement('div');
-            rule.className = 'pub-rule';
-            rule.textContent = room.renju_rule !== false ? t.ruleRenju : t.ruleFree;
-            info.append(host, rule);
-            const joinBtn = document.createElement('button');
-            joinBtn.type = 'button';
-            joinBtn.className = 'btn-pill btn-sm btn-green';
-            joinBtn.textContent = t.pubJoinBtn;
-            joinBtn.addEventListener('click', () => joinOnlineRoomByCode(room.code));
-            row.append(info, joinBtn);
-            listEl.appendChild(row);
-          });
+          const others = Array.isArray(rows) ? rows.filter(r => r.code !== online.code) : [];
+          renderPublicRoomListInto(document.getElementById('public-rooms-list'), others, t.pubEmpty, false);
+          renderPublicRoomListInto(document.getElementById('wait-public-rooms-list'), others, t.waitPubEmpty, true);
         } catch (_) {}
       }
 
@@ -3155,9 +3180,11 @@
         const codeBox = document.getElementById('online-room-code');
         codeBox.classList.toggle('public-wait', isPublic);
         codeBox.textContent = isPublic ? t.onlinePublicWaitBanner : code;
+        document.getElementById('wait-public-rooms-box').classList.toggle('hidden', !isPublic);
         document.getElementById('online-share-row').classList.toggle('hidden', isPublic);
         document.getElementById('online-timeout-row').classList.toggle('hidden', !isPublic);
         document.getElementById('online-wait-status').textContent = isPublic ? t.onlineWaitPublic : t.onlineWaitFriend;
+        if (isPublic) fetchPublicRooms();
       }
 
       function enterOnlineMatch(room, myRole) {
@@ -3317,6 +3344,10 @@
           stopOnlinePolling();
           online.pollTimer = setInterval(pollOnlineRoom, 1200);
           if (mode === 'quick') {
+            // Live-refresh other open public rooms every 3.5s while waiting so player can 1-click jump in!
+            online.lobbyTimer = setInterval(() => {
+              if (!online.active && online.code) fetchPublicRooms();
+            }, 3500);
             // Keep public room alive in the lobby list with gentle 10s heartbeat until someone joins or user leaves!
             online.heartbeatTimer = setInterval(() => {
               if (!online.code || online.active) return;
@@ -3736,6 +3767,7 @@
       // Online Multiplayer Modal Bindings
       document.getElementById('btn-open-online').addEventListener('click', () => openOnlineModal(''));
       document.getElementById('btn-refresh-rooms').addEventListener('click', fetchPublicRooms);
+      document.getElementById('btn-wait-refresh').addEventListener('click', fetchPublicRooms);
       document.getElementById('btn-online-public').addEventListener('click', () => createOnlineRoom('quick'));
       document.getElementById('btn-online-quick').addEventListener('click', startQuickMatch);
       document.getElementById('btn-online-create').addEventListener('click', () => createOnlineRoom('private'));
