@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>냥곰 오목 (Nyang-Gom Omok) v4.1.0</title>
+  <title>냥곰 오목 (Nyang-Gom Omok) v4.1.1</title>
   <style>
     /* =========================================================================
        냥곰 오목 (Nyang-Gom Omok) v3.0.0
@@ -739,6 +739,14 @@
       user-select: text;
       -webkit-user-select: text;
     }
+    .room-code-big.public-wait {
+      font-size: 16px;
+      letter-spacing: 0;
+      color: #047857;
+      background: #ecfdf5;
+      border-color: #34d399;
+      padding: 12px 14px;
+    }
     .online-wait-txt {
       font-size: 12px;
       font-weight: 800;
@@ -836,7 +844,7 @@
         <div class="title-wrap">
           <div class="title-row">
             <h1 id="app-title">냥곰 오목</h1>
-            <span class="ver-pill">v4.1.0</span>
+            <span class="ver-pill">v4.1.1</span>
           </div>
           <div id="mode-subtitle">AI 1단계</div>
         </div>
@@ -946,7 +954,7 @@
       <div>
         <div class="home-title-row">
           <h2 id="home-title">냥곰 오목</h2>
-          <span class="ver-pill">v4.1.0</span>
+          <span class="ver-pill">v4.1.1</span>
         </div>
         <p id="home-subtitle">귀여운 흑냥이 vs 백곰의 파스텔 오목!</p>
       </div>
@@ -1123,7 +1131,7 @@
   <script>
     (() => {
       // ===== Core Constants =====
-      const GAME_VERSION = 'v4.1.0';
+      const GAME_VERSION = 'v4.1.1';
       const MAX_AI_STAGE = 20;
       const SIZE = 15, EMPTY = 0, BLACK = 1, WHITE = 2;
       const BOARD_PX = 600, MARGIN = 32, STEP = (BOARD_PX - MARGIN * 2) / (SIZE - 1);
@@ -1252,6 +1260,7 @@
           onlineAiFallback: '🤖 기다리는 대신 AI와 바로 대국',
           onlineQuickRetry: '🔄 공개 대기실로 돌아가기',
           onlineWaitFriend: '친구가 위 방 코드로 입장하길 기다리는 중...',
+          onlinePublicWaitBanner: '🟢 공개 방 개설 완료 · 상대 입장 대기 중...',
           onlineWaitPublic: '공개 대기실에 방이 열렸어요! 아무나 입장하면 즉시 시작됩니다.',
           onlineWaitQuick: (s) => `공개 방 대기 중... (${s}초)`,
           onlineTimeout: '아직 들어온 상대가 없어요! 계속 기다리거나 AI와 두실 수 있어요.',
@@ -1263,7 +1272,8 @@
           onlineRematchWait: '상대의 재대국 수락을 기다리는 중...',
           onlineRematchStart: '🔄 재대국이 시작됐어요!',
           onlineWinBonus: '🌐 온라인 1:1 승리! (+25pt)',
-          modeOnline: (code) => `🌐 온라인 #${code}`,
+          modeOnline: (code) => `🔑 친구 대전 #${code}`,
+          modeOnlinePublic: '🌐 온라인 공개 대전',
           oppThinking: '상대 수읽기 중...',
           btnRematch: '🔄 다시 두기',
           btnResultLb: '🏆 랭킹 등록',
@@ -1368,6 +1378,7 @@
           onlineAiFallback: '🤖 Play Matching AI Instead',
           onlineQuickRetry: '🔄 Back to Public Lobby',
           onlineWaitFriend: 'Waiting for your friend to enter this code...',
+          onlinePublicWaitBanner: '🟢 Public Room Open · Waiting for Opponent...',
           onlineWaitPublic: 'Your public room is live! Match starts as soon as anyone joins.',
           onlineWaitQuick: (s) => `Public room open... (${s}s)`,
           onlineTimeout: 'No one joined yet! Keep waiting or play a matching AI.',
@@ -1379,7 +1390,8 @@
           onlineRematchWait: 'Waiting for opponent to accept rematch...',
           onlineRematchStart: '🔄 Rematch started!',
           onlineWinBonus: '🌐 Online 1v1 Victory! (+25pt)',
-          modeOnline: (code) => `🌐 Online #${code}`,
+          modeOnline: (code) => `🔑 Friend Match #${code}`,
+          modeOnlinePublic: '🌐 Live Public Match',
           oppThinking: 'Opponent thinking...',
           btnRematch: '🔄 Play Again',
           btnResultLb: '🏆 Submit Rank',
@@ -2722,7 +2734,7 @@
         document.getElementById('move-counter').textContent = lang === 'ko' ? `${state.history.length}수` : `${state.history.length}`;
 
         const sub = state.mode === 'ai' ? t.modeAi(state.aiLevel)
-          : state.mode === 'online' ? t.modeOnline(online.code)
+          : state.mode === 'online' ? (online.mode === 'quick' ? t.modeOnlinePublic : t.modeOnline(online.code))
           : state.mode === 'pvp' ? t.modePvp
           : t.puzzleTitle(state.puzzleIdx + 1);
         document.getElementById('mode-subtitle').textContent = sub;
@@ -3106,7 +3118,7 @@
             host.textContent = `🟢 ${room.host_nick || t.black}`;
             const rule = document.createElement('div');
             rule.className = 'pub-rule';
-            rule.textContent = `${room.renju_rule !== false ? t.ruleRenju : t.ruleFree} · #${room.code}`;
+            rule.textContent = room.renju_rule !== false ? t.ruleRenju : t.ruleFree;
             info.append(host, rule);
             const joinBtn = document.createElement('button');
             joinBtn.type = 'button';
@@ -3140,7 +3152,9 @@
         const t = I18N[lang];
         document.getElementById('online-lobby-view').classList.add('hidden');
         document.getElementById('online-wait-view').classList.remove('hidden');
-        document.getElementById('online-room-code').textContent = isPublic ? `🌐 #${code}` : code;
+        const codeBox = document.getElementById('online-room-code');
+        codeBox.classList.toggle('public-wait', isPublic);
+        codeBox.textContent = isPublic ? t.onlinePublicWaitBanner : code;
         document.getElementById('online-share-row').classList.toggle('hidden', isPublic);
         document.getElementById('online-timeout-row').classList.toggle('hidden', !isPublic);
         document.getElementById('online-wait-status').textContent = isPublic ? t.onlineWaitPublic : t.onlineWaitFriend;
@@ -3151,6 +3165,7 @@
         stopOnlinePolling();
         online.active = true;
         online.code = room.code;
+        online.mode = room.mode || online.mode;
         online.role = myRole;
         online.myColor = myRole === 'host' ? BLACK : WHITE;
         online.hostNick = room.host_nick || t.black;
