@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>냥곰 오목 (Nyang-Gom Omok) v4.2.0</title>
+  <title>냥곰 오목 (Nyang-Gom Omok) v4.2.1</title>
   <style>
     /* =========================================================================
        냥곰 오목 (Nyang-Gom Omok) v3.0.0
@@ -888,7 +888,7 @@
         <div class="title-wrap">
           <div class="title-row">
             <h1 id="app-title">냥곰 오목</h1>
-            <span class="ver-pill">v4.2.0</span>
+            <span class="ver-pill">v4.2.1</span>
           </div>
           <div id="mode-subtitle">AI 1단계</div>
         </div>
@@ -1008,7 +1008,7 @@
       <div>
         <div class="home-title-row">
           <h2 id="home-title">냥곰 오목</h2>
-          <span class="ver-pill">v4.2.0</span>
+          <span class="ver-pill">v4.2.1</span>
         </div>
         <p id="home-subtitle">귀여운 흑냥이 vs 백곰의 파스텔 오목!</p>
       </div>
@@ -1192,7 +1192,7 @@
   <script>
     (() => {
       // ===== Core Constants =====
-      const GAME_VERSION = 'v4.2.0';
+      const GAME_VERSION = 'v4.2.1';
       const MAX_AI_STAGE = 20;
       const ONLINE_TURN_SECONDS = 30;
       const SIZE = 15, EMPTY = 0, BLACK = 1, WHITE = 2;
@@ -3307,12 +3307,23 @@
         const t = I18N[lang];
         if (!isSupabaseConfigured()) return;
         try {
-          const cutoff = new Date(Date.now() - 90000).toISOString();
-          const url = `${SUPABASE_URL.replace(/\/$/, '')}/rest/v1/${SUPABASE_ROOMS_TABLE}?mode=eq.quick&status=eq.waiting&host_id=neq.${encodeURIComponent(myClientId)}&updated_at=gt.${encodeURIComponent(cutoff)}&order=created_at.desc&limit=12`;
+          // NOTE: Do NOT filter updated_at using client Date.now() — avoids PC/mobile clock-skew hiding live rooms!
+          const url = `${SUPABASE_URL.replace(/\/$/, '')}/rest/v1/${SUPABASE_ROOMS_TABLE}?mode=eq.quick&status=eq.waiting&host_id=neq.${encodeURIComponent(myClientId)}&order=created_at.desc&limit=15`;
           const res = await fetch(url, { headers: getSupabaseHeaders() });
           if (!res.ok) return;
           const rows = await res.json();
-          const others = Array.isArray(rows) ? rows.filter(r => r.code !== online.code) : [];
+          const serverDateHdr = res.headers && res.headers.get ? res.headers.get('date') : null;
+          const serverNow = serverDateHdr ? Date.parse(serverDateHdr) : NaN;
+          const others = Array.isArray(rows)
+            ? rows.filter(r => {
+                if (r.code === online.code) return false;
+                if (!Number.isNaN(serverNow) && r.created_at) {
+                  const ageMs = serverNow - Date.parse(r.created_at);
+                  if (ageMs > 600000) return false; // Hide abandoned rooms older than 10 min using SERVER clock only
+                }
+                return true;
+              })
+            : [];
           renderPublicRoomListInto(document.getElementById('public-rooms-list'), others, t.pubEmpty, false);
           renderPublicRoomListInto(document.getElementById('wait-public-rooms-list'), others, t.waitPubEmpty, true);
         } catch (_) {}
@@ -3538,8 +3549,8 @@
         if (!isSupabaseConfigured()) { showToast(t.onlineErrServer, 'rose'); return; }
         const nick = getOnlineNickname();
         try {
-          const cutoff = new Date(Date.now() - 45000).toISOString();
-          const url = `${SUPABASE_URL.replace(/\/$/, '')}/rest/v1/${SUPABASE_ROOMS_TABLE}?mode=eq.quick&status=eq.waiting&host_id=neq.${encodeURIComponent(myClientId)}&updated_at=gt.${encodeURIComponent(cutoff)}&order=created_at.asc&limit=1`;
+          // Query without client-clock cutoff so clock skew never hides waiting public rooms!
+          const url = `${SUPABASE_URL.replace(/\/$/, '')}/rest/v1/${SUPABASE_ROOMS_TABLE}?mode=eq.quick&status=eq.waiting&host_id=neq.${encodeURIComponent(myClientId)}&order=created_at.desc&limit=5`;
           const res = await fetch(url, { headers: getSupabaseHeaders() });
           if (!res.ok) {
             let errDetail = `HTTP ${res.status}`;
@@ -3551,11 +3562,16 @@
             return;
           }
           const rows = await res.json();
-          if (Array.isArray(rows) && rows.length) {
-            const joined = await joinOnlineRoomByCode(rows[0].code, nick, true);
+          const serverDateHdr = res.headers && res.headers.get ? res.headers.get('date') : null;
+          const serverNow = serverDateHdr ? Date.parse(serverDateHdr) : NaN;
+          const fresh = Array.isArray(rows)
+            ? rows.filter(r => Number.isNaN(serverNow) || !r.created_at || (serverNow - Date.parse(r.created_at)) <= 600000)
+            : [];
+          if (fresh.length) {
+            const joined = await joinOnlineRoomByCode(fresh[0].code, nick, true);
             if (joined) return;
           }
-          // No waiting room found -> create a fresh quick room and wait 15s!
+          // No waiting room found -> open a fresh public room!
           await createOnlineRoom('quick');
         } catch (_) {
           showToast(t.onlineErrServer, 'rose');
@@ -3746,7 +3762,7 @@
         const nextLv = Math.min(MAX_AI_STAGE, state.aiLevel + 1);
         state.aiLevel = nextLv;
         renderLevelGrid();
-        startGame('ai', nextLv);
+        startGame('ai', nextLv, online.standby);
       });
       document.getElementById('btn-start-ai').addEventListener('click', () => startGame('ai', state.aiLevel));
       document.getElementById('btn-start-pvp').addEventListener('click', () => startGame('pvp'));
@@ -3998,6 +4014,20 @@
       });
       document.getElementById('btn-lb-close').addEventListener('click', () => {
         document.getElementById('lb-modal').classList.add('hidden');
+      });
+
+      // Cleanly close any open waiting room if browser tab is closed
+      window.addEventListener('pagehide', () => {
+        if (online.code && online.role === 'host' && !online.active && isSupabaseConfigured()) {
+          try {
+            fetch(`${SUPABASE_URL.replace(/\/$/, '')}/rest/v1/${SUPABASE_ROOMS_TABLE}?code=eq.${encodeURIComponent(online.code)}&status=eq.waiting`, {
+              method: 'PATCH',
+              keepalive: true,
+              headers: getSupabaseHeaders({ 'Content-Type': 'application/json', Prefer: 'return=minimal' }),
+              body: JSON.stringify({ status: 'finished' })
+            }).catch(() => {});
+          } catch (_) {}
+        }
       });
 
       // ===== Boot =====
